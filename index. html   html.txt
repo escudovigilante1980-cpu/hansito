@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Aethel Prime - Core Híbrido</title>
+    <style>
+        :root {
+            --bg-color: #02040a;
+            --term-green: #00ff66;
+            --term-amber: #ffaa00;
+            --term-alert: #ff2255;
+            --term-cyan: #00e5ff;
+            --term-purple: #aa00ff;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { background: var(--bg-color); color: var(--term-green); font-family: monospace; height: 100vh; overflow: hidden; }
+        #app-container { display: grid; grid-template-rows: 1fr 240px; width: 100vw; height: 100vh; }
+        #viewport { width: 100%; height: 100%; }
+        #terminal { background: rgba(3, 8, 16, 0.95); border-top: 2px solid var(--term-cyan); padding: 10px; display: flex; flex-direction: column; }
+        #console-output { flex-grow: 1; overflow-y: auto; font-size: 13px; }
+        #cmd-line { display: flex; gap: 8px; margin-top: 5px; }
+        #cmd-input { background: transparent; border: none; outline: none; color: var(--term-cyan); font-family: inherit; width: 100%; }
+        .line-info { color: var(--term-green); }
+        .line-alert { color: var(--term-alert); }
+        .line-warn { color: var(--term-amber); }
+        .line-world { color: var(--term-cyan); font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div id="app-container">
+    <canvas id="viewport"></canvas>
+    <div id="terminal">
+        <div id="console-output">
+            <div class="line-world">[CORE HÍBRIDO AETHEL PRIME CARGADO]</div>
+            <div class="line-info">Algoritmo de simulación fractal e interpolación de frecuencia activo.</div>
+            <div class="line-info">Escribe 'sintonia [estructurador|fracturado|resonante|divergente]' o 'lluvia'.</div>
+        </div>
+        <div id="cmd-line">
+            <span style="color:var(--term-cyan)">PILOTO@ATLANTIS:~#</span>
+            <input type="text" id="cmd-input" autofocus autocomplete="off">
+        </div>
+    </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* === CORE MATEMÁTICO HÍBRIDO === */
+const PHI = 0.57735;
+const AXIAL_DIRS = [
+    {q:1, r:0}, {q:1, r:-1}, {q:0, r:-1},
+    {q:-1, r:0}, {q:-1, r:1}, {q:0, r:1}
+];
+
+const FACCIONES = {
+    Estructurador: { color: 0x00e5ff, factorAmp: 0.1, caos: false },
+    Fracturado:    { color: 0xff2255, factorAmp: 1.2, caos: true },
+    Resonante:     { color: 0xaa00ff, factorAmp: 2.2, caos: false },
+    Divergente:    { color: 0x00ff66, factorAmp: 1.0, caos: false }
+};
+
+let estadoJuego = { faccion: "Divergente", entropia: 0.0, ecosLanzados: 0 };
+
+/* === CONFIGURACIÓN 3D (THREE.JS) === */
+const canvas = document.getElementById('viewport');
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x02040a, 0.015);
+
+const camera = new THREE.PerspectiveCamera(60, canvas.clientWidth / canvas.clientHeight, 0.1, 1000);
+camera.position.set(0, 18, 30);
+camera.lookAt(0, 0, 0);
+
+const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+renderer.setSize(canvas.clientWidth, canvas.clientHeight);
+
+/* === 1. SOL CENTRAL / CÁLIZ === */
+const grupoAethel = new THREE.Group();
+const solGeo = new THREE.IcosahedronGeometry(2.5, 2);
+const solMat = new THREE.MeshBasicMaterial({ color: 0x00ff66, wireframe: true, transparent: true, opacity: 0.8 });
+const solMesh = new THREE.Mesh(solGeo, solMat);
+grupoAethel.add(solMesh);
+scene.add(grupoAethel);
+
+/* === 2. GENERADOR HÍBRIDO DE RED FRACTAL === */
+function crearGeoHexagono(radio) {
+    const shape = new THREE.Shape();
+    for (let i = 0; i < 6; i++) {
+        const ang = (i / 6) * Math.PI * 2;
+        const x = Math.cos(ang) * radio;
+        const y = Math.sin(ang) * radio;
+        if (i === 0) shape.moveTo(x, y); else shape.lineTo(x, y);
+    }
+    const geo = new THREE.BufferGeometry().setFromPoints(shape.getPoints());
+    geo.rotateX(Math.PI / 2);
+    return geo;
+}
+
+const celdasMadre = [];
+const radioPadre = 4.0;
+const radioHijo = radioPadre * PHI;
+
+for (let q = -2; q <= 2; q++) {
+    for (let r = -2; r <= 2; r++) {
+        if (Math.abs(q + r) > 2) continue;
+
+        const x = 1.5 * radioPadre * q;
+        const z = (Math.sqrt(3)/2 * q + Math.sqrt(3) * r) * radioPadre;
+
+        const meshPadre = new THREE.LineLoop(crearGeoHexagono(radioPadre), new THREE.LineBasicMaterial({ color: 0x00ff66, transparent: true, opacity: 0.6 }));
+        meshPadre.position.set(x, 0, z);
+
+        const celda = { mesh: meshPadre, posBase: new THREE.Vector3(x, 0, z), amplitud: 0.15, deriva: 0, hijos: [] };
+
+        // Sub-celdas Recursivas (Hijos)
+        AXIAL_DIRS.forEach(d => {
+            const hx = 1.5 * d.q * radioHijo;
+            const hz = (Math.sqrt(3)/2 * d.q + Math.sqrt(3) * d.r) * radioHijo;
+            const meshHijo = new THREE.LineLoop(crearGeoHexagono(radioHijo), new THREE.LineBasicMaterial({ color: 0x00ff66, transparent: true, opacity: 0.3 }));
+            meshHijo.position.set(x + hx, -0.05, z + hz);
+            scene.add(meshHijo);
+            celda.hijos.push({ mesh: meshHijo, posBase: new THREE.Vector3(x + hx, -0.05, z + hz) });
+        });
+
+        celdasMadre.push(celda);
+        scene.add(meshPadre);
+    }
+}
+
+/* === 3. POOL DE NOTIFICADORES / ECOS === */
+const ecoPool = [];
+for (let i = 0; i < 30; i++) {
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.2, 6, 6), new THREE.MeshBasicMaterial({ color: 0xffaa00 }));
+    mesh.visible = false;
+    ecoPool.push({ mesh, activo: false, origen: new THREE.Vector3(), destino: new THREE.Vector3(), progreso: 0, vel: 0.02 });
+    scene.add(mesh);
+}
+
+function dispararEcos() {
+    ecoPool.forEach(eco => {
+        if (!eco.activo && Math.random() < 0.5) {
+            const a = celdasMadre[Math.floor(Math.random() * celdasMadre.length)];
+            const b = celdasMadre[Math.floor(Math.random() * celdasMadre.length)];
+            eco.origen.copy(a.posBase);
+            eco.destino.copy(b.posBase);
+            eco.mesh.position.copy(eco.origen);
+            eco.progreso = 0;
+            eco.vel = 0.02 + Math.random() * 0.02;
+            eco.activo = true;
+            eco.mesh.visible = true;
+        }
+    });
+}
+
+/* === BUCLE PRINCIPAL DE RENDERIZADO === */
+let reloj = 0;
+function animate() {
+    requestAnimationFrame(animate);
+    reloj += 0.05;
+
+    grupoAethel.rotation.y += 0.008;
+
+    const cfg = FACCIONES[estadoJuego.faccion] || FACCIONES.Divergente;
+    solMat.color.setHex(cfg.color);
+
+    // Algoritmo Híbrido de Modulación Fractal
+    celdasMadre.forEach((c, idx) => {
+        let osc = Math.sin(reloj + idx) * c.amplitud * cfg.factorAmp;
+        c.deriva = cfg.caos ? (Math.random() - 0.5) * 0.12 : 0;
+
+        c.mesh.material.color.setHex(cfg.color);
+        c.mesh.position.y = c.posBase.y + osc;
+        c.mesh.position.x = c.posBase.x + c.deriva;
+
+        c.hijos.forEach(h => {
+            h.mesh.material.color.setHex(cfg.color);
+            h.mesh.position.y = h.posBase.y + (osc * PHI);
+            if (cfg.caos) h.mesh.position.x = h.posBase.x + c.deriva;
+        });
+    });
+
+    // Actualización de Ecos
+    ecoPool.forEach(eco => {
+        if (eco.activo) {
+            eco.progreso += eco.vel;
+            eco.mesh.position.lerpVectors(eco.origen, eco.destino, eco.progreso);
+            if (eco.progreso >= 1.0) {
+                eco.activo = false;
+                eco.mesh.visible = false;
+            }
+        }
+    });
+
+    renderer.render(scene, camera);
+}
+animate();
+
+/* === CLI INTERFACE === */
+const output = document.getElementById('console-output');
+const input = document.getElementById('cmd-input');
+
+function print(txt, type="line-info") {
+    const div = document.createElement('div');
+    div.className = type;
+    div.textContent = txt;
+    output.appendChild(div);
+    output.scrollTop = output.scrollHeight;
+}
+
+input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+        const cmd = input.value.trim();
+        input.value = '';
+        if (!cmd) return;
+        print("PILOTO@ATLANTIS:~# " + cmd, "line-info");
+
+        const [action, param] = cmd.split(' ');
+        if (action.toLowerCase() === 'sintonia') {
+            const f = param ? param.charAt(0).toUpperCase() + param.slice(1).toLowerCase() : '';
+            if (FACCIONES[f]) {
+                estadoJuego.faccion = f;
+                print(`[SINTONÍA HÍBRIDA]: Frecuencia cambiada a ${f.toUpperCase()}`, "line-world");
+            } else {
+                print("Facción inválida. Usa: estructurador, fracturado, resonante, divergente", "line-alert");
+            }
+        } else if (action.toLowerCase() === 'lluvia') {
+            dispararEcos();
+            print("[ECOS]: Lluvia de Notificadores lanzada por los nodos.", "line-warn");
+        } else {
+            print("Comando no reconocido.", "line-alert");
+        }
+    }
+});
+</script>
+</body>
+</html>
